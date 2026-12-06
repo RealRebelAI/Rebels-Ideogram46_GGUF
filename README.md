@@ -44,6 +44,21 @@ Restart ComfyUI after installing or updating the pack. No changes to ComfyUI cor
 
 **This repo does not contain model weights, text-encoder weights, a VAE, or the private official Ideogram 4.6 pipeline.** Access and distribution of the early-access materials are governed by their own terms.
 
+## GGUF quick compatibility fix
+
+If the normal **Unet Loader (GGUF)** reports `Unexpected architecture type in GGUF file: 'ideogram'`, use the included **one-click compatibility fix**. **No hand-editing of `loader.py` is required.**
+
+1. Install this repository in `ComfyUI/custom_nodes/Rebels-Ideogram46/` alongside your existing `ComfyUI-GGUF` node.
+2. **Close ComfyUI.**
+3. On Windows, double-click [**Fix-Ideogram-GGUF.bat**](Fix-Ideogram-GGUF.bat). Portable ComfyUI's Python is detected automatically; normal Python is used as a fallback. Alternatively run `python patch_ideogram_gguf.py` in this node folder.
+4. Restart ComfyUI and load the Ideogram GGUF with your existing GGUF loader.
+
+The patch adds only the missing `ideogram` / `ideogram4` entries to the loader's **`IMG_ARCH_LIST`**, preserving all existing architectures. It is **idempotent** (safe to re-run), backs up the original as `loader.py.pre-ideogram.bak` and validates Python syntax before writing. If the installed loader has an unrecognized structure, the patch stops without editing it.
+
+To undo the change, run `python patch_ideogram_gguf.py --restore` (or double-click the batch file with `--restore` from a command prompt).
+
+> This addresses **only architecture recognition**, not missing 4.6 reference-conditioning code, GGUF kernel compatibility or other inference errors. No ComfyUI core files or Python dependencies are modified. This fix is an **explicit opt-in action**, not a silent startup patch.
+
 ## Build an image-edit workflow
 
 Use standard ComfyUI loaders and sampling nodes. The new node is used for the **conditioning**, not as a replacement for your loader, sampler, or VAE decoder.
