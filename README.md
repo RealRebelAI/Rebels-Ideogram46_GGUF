@@ -2,9 +2,21 @@
 
 **ComfyUI image-editing support for Ideogram 4.6 Dev**, by [Rebel AI](https://github.com/RealRebelAI).
 
-This repository contains the experimental **Rebels-Ideogram46** custom-node pack. It extends ComfyUI's existing Ideogram model path to accept native Ideogram 4.6 reference-image conditioning while keeping the usual model loading, guiding, sampling and VAE nodes. It works with the user's existing ComfyUI-GGUF loader once that loader recognizes the GGUF architecture.
+This repository contains the experimental **Rebels-Ideogram46** custom-node pack. It provides Ideogram 4.6 reference-image conditioning while keeping the usual model loading, guiding, sampling and VAE nodes. It automatically uses ComfyUI's native reference backend when available and retains the original experimental backend for older compatible versions. It works with the user's existing ComfyUI-GGUF loader once that loader recognizes the GGUF architecture.
 
-> **Status:** Single-reference editing has been confirmed working by the original tester. Four-image reference support is included in this revision but has **not yet been validated end to end**. This is an experimental integration, not an official Ideogram project.
+> **Compatibility update (2026-12-10):** Fixed `AttributeError: 'Ideogram46' object has no attribute '_image_position_ids'` after updating to ComfyUI 0.48.0. The updated pack has been confirmed working by Rebel AI on the updated installation. Four-image reference support is included but has not been independently validated end to end across both backends and all quantization formats. This is an independent integration, not an official Ideogram project.
+
+## Updating an existing installation
+
+Close ComfyUI, open a terminal in your installed `Rebels-Ideogram46` custom-node folder, and run:
+
+```bash
+git pull
+```
+
+If you installed from a ZIP rather than Git, download the latest repository ZIP and replace the existing `__init__.py` in your installed node folder. Do not install a second copy alongside the original. Restart ComfyUI completely. Existing node IDs and workflow connections are unchanged; no new model downloads or dependency changes are required for this fix.
+
+The pack detects native reference support by inspecting the backend API rather than comparing version strings. On ComfyUI 0.48.0 it sends VAE latents through native `reference_latents` conditioning and does not install the old transformer override. The original backend is retained for older compatible installations; other versions and quantization formats still need inference testing.
 
 ## Nodes
 
@@ -15,7 +27,7 @@ Only two nodes are added under **Rebels / Ideogram46**:
 | **Ideogram 4.6 Image Edit** | Accepts a CLIP object, VAE, edit instruction and 1–4 image inputs; generates reference-aware `CONDITIONING` for the normal ComfyUI sampler. |
 | **Ideogram 4.6 Snapback** | Optional post-process blend that restores image regions judged unchanged relative to the first reference. Requires matching image sizes and an existing OpenCV (`cv2`) installation. |
 
-The image-edit node has a required `image` input and optional `image_2`, `image_3` and `image_4` inputs. Each must be a single image (batch size 1). Images can have different sizes. References are encoded individually and packed into the transformer stream with separate positional offsets, with a combined maximum of **20,480 reference tokens**.
+The image-edit node has a required `image` input and optional `image_2`, `image_3` and `image_4` inputs. Each must be a single image (batch size 1). Images can have different sizes. References are encoded individually, with a combined maximum of **20,480 reference tokens**. On the native backend, ComfyUI handles reference token packing and positional offsets.
 
 The node IDs `RebelsIdeogram46ImageEdit` and `RebelsIdeogram46Snapback` are retained across the single-reference and multi-reference releases.
 
@@ -38,7 +50,7 @@ cd ComfyUI/custom_nodes
 git clone https://github.com/RealRebelAI/Rebels-Ideogram46_GGUF.git Rebels-Ideogram46
 ```
 
-Restart ComfyUI after installing or updating the pack. No changes to ComfyUI core files or dependency installations are performed by this repository. The implementation uses runtime model-class and conditioning hooks, so a full restart is required when adding or removing it.
+Restart ComfyUI after installing or updating the pack. No changes to ComfyUI core files or dependency installations are performed by this repository. The legacy implementation uses runtime model-class and conditioning hooks; the native path does not. A full restart is required when adding, updating or removing the pack.
 
 **Prerequisites:** A ComfyUI version with native Ideogram 4 model support, a compatible Ideogram 4.6 Dev transformer (native safetensors or GGUF), the matching **Qwen3-VL-8B** text encoder through ComfyUI's `ideogram4` CLIP type, and a compatible **Flux2/Ideogram VAE** with packed 128-channel latents. For GGUF loading, install a compatible ComfyUI-GGUF fork and make sure its image-architecture allowlist accepts the architecture recorded in your file (commonly `ideogram`).
 
@@ -135,8 +147,8 @@ Only formats that you have actually tested with your ComfyUI environment should 
 
 ## Technical notes and limitations
 
-- Uses ComfyUI's native optimized Ideogram transformer implementation and patches model construction/conditioning at runtime to load the 4.6-specific `ref_latent_proj` and `reference_latent_indicator` weights.
-- Assumes the VAE returns **normalized, packed** 128-channel latents in the expected native channel order. Incompatible VAEs or latent-normalization behavior can produce incorrect editing.
+- On backends with native 4.6 reference support, uses standard `reference_latents` conditioning and leaves model construction and sampling to ComfyUI. On older compatible backends, retains the original runtime model construction/conditioning hooks to load the 4.6-specific `ref_latent_proj` and `reference_latent_indicator` weights.
+- Requires a compatible VAE returning packed 128-channel latents. The native backend applies its own latent-format processing; the legacy path retains its original packing behavior. Incompatible VAEs can produce incorrect editing.
 - Images are bicubically resized to dimensions divisible by 32 during reference encoding; the output resolution is controlled separately by the empty latent.
 - Multi-reference positioning and token packing are implemented but **remain to be independently inference-tested**.
 - Only one sample per reference socket is supported.
